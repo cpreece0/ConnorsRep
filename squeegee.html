@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Squeegee Challenge | Connor Preece Window Cleaning</title>
+    <style>
+        :root {
+            --mint: #3ecf9e;
+            --mint-dark: #23a87b;
+            --mint-light: #e8faf3;
+            --navy: #14213d;
+            --gray: #5b6475;
+            --coral: #ff7a59;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+            color: var(--navy);
+            background: linear-gradient(160deg, var(--mint-light) 0%, #c9f3e3 100%);
+        }
+
+        .topbar {
+            max-width: 860px;
+            margin: 0 auto;
+            padding: 16px 20px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .topbar a {
+            color: var(--mint-dark);
+            font-weight: 700;
+            text-decoration: none;
+        }
+
+        .topbar a:hover { text-decoration: underline; }
+
+        h1 {
+            text-align: center;
+            font-size: 2.4rem;
+            margin: 10px 0 4px;
+            letter-spacing: 1px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: var(--gray);
+            margin: 0 0 16px;
+        }
+
+        .game {
+            max-width: 840px;
+            margin: 0 auto;
+            padding: 0 20px 40px;
+        }
+
+        /* Heads-up display */
+        .hud {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            background: #fff;
+            border: 4px solid var(--navy);
+            border-radius: 16px 16px 0 0;
+            border-bottom: none;
+            padding: 10px 16px;
+            font-weight: 700;
+            font-size: 1.1rem;
+        }
+
+        .hud .bar {
+            flex: 1;
+            height: 18px;
+            background: #e3e7ee;
+            border: 3px solid var(--navy);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        #timebar {
+            height: 100%;
+            width: 100%;
+            background: var(--mint);
+            transition: background-color 0.2s;
+        }
+
+        #timebar.low { background: var(--coral); }
+
+        .stage {
+            position: relative;
+            border: 4px solid var(--navy);
+            border-radius: 0 0 16px 16px;
+            overflow: hidden;
+            box-shadow: 0 12px 30px rgba(20, 33, 61, 0.2);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            cursor: none;
+            touch-action: none;
+        }
+
+        /* Overlays */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        .overlay.hidden { display: none; }
+
+        .intro { pointer-events: none; }
+
+        .bubble {
+            background: #fff;
+            border: 4px solid var(--navy);
+            border-radius: 20px;
+            padding: 20px 28px;
+            box-shadow: 6px 6px 0 var(--navy);
+            max-width: 80%;
+        }
+
+        .bubble h2 {
+            margin: 0 0 8px;
+            font-size: 1.8rem;
+        }
+
+        .bubble p {
+            margin: 6px 0;
+            color: var(--gray);
+        }
+
+        .result {
+            background: rgba(20, 33, 61, 0.35);
+        }
+
+        .score {
+            font-size: 4rem;
+            font-weight: 800;
+            color: var(--mint-dark);
+            line-height: 1;
+            margin: 6px 0;
+        }
+
+        .new-best {
+            color: var(--coral) !important;
+            font-weight: 800;
+        }
+
+        button {
+            margin-top: 14px;
+            font-family: inherit;
+            font-size: 1.2rem;
+            font-weight: 800;
+            color: #fff;
+            background: var(--mint);
+            border: 4px solid var(--navy);
+            border-radius: 999px;
+            padding: 12px 34px;
+            cursor: pointer;
+            box-shadow: 4px 4px 0 var(--navy);
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+
+        button:hover { background: var(--mint-dark); }
+
+        button:active {
+            transform: translate(3px, 3px);
+            box-shadow: 1px 1px 0 var(--navy);
+        }
+
+        .tip {
+            text-align: center;
+            color: var(--gray);
+            font-size: 0.95rem;
+            margin-top: 14px;
+        }
+
+        @media (max-width: 600px) {
+            h1 { font-size: 1.8rem; }
+            .score { font-size: 3rem; }
+            .bubble { padding: 14px 18px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="topbar">
+        <a href="fromscratch.html">&larr; Back to Window Cleaning</a>
+        <span>Best: <strong id="bestTop">0</strong>%</span>
+    </div>
+
+    <h1>The Squeegee Challenge</h1>
+    <p class="subtitle">One stroke. Five seconds. How clean can you get it?</p>
+
+    <div class="game">
+        <div class="hud">
+            <span>&#9201; <span id="time">5.0</span>s</span>
+            <div class="bar"><div id="timebar"></div></div>
+            <span>Clean: <span id="clean">0</span>%</span>
+        </div>
+
+        <div class="stage">
+            <canvas id="game" width="800" height="560"></canvas>
+
+            <div class="overlay intro" id="intro">
+                <div class="bubble">
+                    <h2>Ready?</h2>
+                    <p><strong>Click and hold</strong> to start your stroke.</p>
+                    <p>Drag to wipe. <strong>Let go and it's over</strong>, just like the real thing.</p>
+                </div>
+            </div>
+
+            <div class="overlay result hidden" id="result">
+                <div class="bubble">
+                    <h2>Job's done!</h2>
+                    <div class="score"><span id="score">0</span>%</div>
+                    <p id="rating"></p>
+                    <p id="best"></p>
+                    <button id="retry">Retry</button>
+                </div>
+            </div>
+        </div>
+
+        <p class="tip">Tip: pros work in an "S" pattern, going side to side and down without lifting the blade.</p>
+    </div>
+
+    <script>
+        // ---------- Setup ----------
+        const W = 800, H = 560;
+        const GLASS = { x: 170, y: 80, w: 460, h: 360 };
+        const FRAME = 22;
+        const BLADE = 90;
+        const TIME_LIMIT = 5;
+
+        const canvas = document.getElementById('game');
+        const ctx = canvas.getContext('2d');
+
+        const ui = {
+            time: document.getElementById('time'),
+            timebar: document.getElementById('timebar'),
+            clean: document.getElementById('clean'),
+            intro: document.getElementById('intro'),
+            result: document.getElementById('result'),
+            score: document.getElementById('score'),
+            rating: document.getElementById('rating'),
+            best: document.getElementById('best'),
+            bestTop: document.getElementById('bestTop'),
+            retry: document.getElementById('retry')
+        };
+
+        function makeLayer() {
+            const c = document.createElement('canvas');
+            c.width = W;
+            c.height = H;
+            return c;
+        }
+
+        const bgLayer = makeLayer();     // wall + view through the glass
+        const dirtLayer = makeLayer();   // grime that gets wiped away
+        const fgLayer = makeLayer();     // window frame drawn on top
+        const dctx = dirtLayer.getContext('2d', { willReadFrequently: true });
+
+        let state = 'ready';             // ready | cleaning | done
+        let startTime = 0;
+        let timeLeft = TIME_LIMIT;
+        let pointer = { x: GLASS.x + GLASS.w / 2, y: GLASS.y + 40 };
+        let last = null;
+        let particles = [];
+        let sparkles = [];
+        let initialDirt = 1;
+        let cleanPct = 0;
+        let frameCount = 0;
+        let best = Number(localStorage.getItem('squeegeeBest')) || 0;
+        ui.bestTop.textContent = best;
+
+        const rand = (min, max) => Math.random() * (max - min) + min;
+
+        // ---------- Static artwork ----------
+        function drawBackground() {
+            const b = bgLayer.getContext('2d');
+
+            // Siding wall
+            b.fillStyle = '#f6d8a8';
+            b.fillRect(0, 0, W, H);
+            b.strokeStyle = 'rgba(20, 33, 61, 0.10)';
+            b.lineWidth = 2;
+            for (let y = 14; y < H; y += 28) {
+                b.beginPath();
+                b.moveTo(0, y);
+                b.lineTo(W, y);
+                b.stroke();
+            }
+
+            // Shutters
+            drawShutter(b, GLASS.x - FRAME - 82, GLASS.y - FRAME, 62, GLASS.h + FRAME * 2);
+            drawShutter(b, GLASS.x + GLASS.w + FRAME + 20, GLASS.y - FRAME, 62, GLASS.h + FRAME * 2);
+
+            // Bushes along the bottom
+            b.fillStyle = '#4cb85f';
+            b.strokeStyle = '#14213d';
+            b.lineWidth = 4;
+            for (let x = -20; x < W + 40; x += 70) {
+                b.beginPath();
+                b.arc(x, H + 10, 55, 0, Math.PI * 2);
+                b.fill();
+                b.stroke();
+            }
+
+            // The view through the glass
+            b.save();
+            b.beginPath();
+            b.rect(GLASS.x, GLASS.y, GLASS.w, GLASS.h);
+            b.clip();
+
+            const sky = b.createLinearGradient(0, GLASS.y, 0, GLASS.y + GLASS.h);
+            sky.addColorStop(0, '#6ec3ff');
+            sky.addColorStop(1, '#dff4ff');
+            b.fillStyle = sky;
+            b.fillRect(GLASS.x, GLASS.y, GLASS.w, GLASS.h);
+
+            // Sun
+            b.fillStyle = '#ffd84d';
+            b.strokeStyle = '#14213d';
+            b.lineWidth = 4;
+            b.beginPath();
+            b.arc(GLASS.x + GLASS.w - 85, GLASS.y + 75, 38, 0, Math.PI * 2);
+            b.fill();
+            b.stroke();
+
+            // Clouds
+            drawCloud(b, GLASS.x + 90, GLASS.y + 80, 1);
+            drawCloud(b, GLASS.x + 250, GLASS.y + 140, 0.75);
+
+            // Hills
+            b.fillStyle = '#7ddc86';
+            b.beginPath();
+            b.ellipse(GLASS.x + 120, GLASS.y + GLASS.h + 40, 220, 130, 0, 0, Math.PI * 2);
+            b.fill();
+            b.stroke();
+            b.fillStyle = '#5cc56b';
+            b.beginPath();
+            b.ellipse(GLASS.x + 380, GLASS.y + GLASS.h + 60, 240, 120, 0, 0, Math.PI * 2);
+            b.fill();
+            b.stroke();
+
+            // Glass glare (only visible once it's clean!)
+            b.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+            b.lineWidth = 14;
+            b.lineCap = 'round';
+            b.beginPath();
+            b.moveTo(GLASS.x + 40, GLASS.y + 150);
+            b.lineTo(GLASS.x + 150, GLASS.y + 40);
+            b.stroke();
+            b.lineWidth = 7;
+            b.beginPath();
+            b.moveTo(GLASS.x + 60, GLASS.y + 190);
+            b.lineTo(GLASS.x + 190, GLASS.y + 60);
+            b.stroke();
+
+            b.restore();
+        }
+
+        function drawShutter(b, x, y, w, h) {
+            b.fillStyle = '#3ecf9e';
+            b.strokeStyle = '#14213d';
+            b.lineWidth = 4;
+            b.beginPath();
+            b.roundRect(x, y, w, h, 8);
+            b.fill();
+            b.stroke();
+            b.lineWidth = 3;
+            for (let sy = y + 22; sy < y + h - 10; sy += 22) {
+                b.beginPath();
+                b.moveTo(x + 10, sy);
+                b.lineTo(x + w - 10, sy);
+                b.stroke();
+            }
+        }
+
+        function drawCloud(b, x, y, s) {
+            b.fillStyle = '#ffffff';
+            b.strokeStyle = '#14213d';
+            b.lineWidth = 4;
+            b.beginPath();
+            b.arc(x, y, 28 * s, Math.PI * 0.5, Math.PI * 1.5);
+            b.arc(x + 35 * s, y - 22 * s, 32 * s, Math.PI, Math.PI * 1.85);
+            b.arc(x + 75 * s, y - 5 * s, 30 * s, Math.PI * 1.35, Math.PI * 0.5);
+            b.closePath();
+            b.fill();
+            b.stroke();
+        }
+
+        function drawForeground() {
+            const f = fgLayer.getContext('2d');
+            f.strokeStyle = '#14213d';
+            f.lineWidth = 5;
+            f.lineJoin = 'round';
+
+            // Frame (outer shape minus the glass)
+            f.fillStyle = '#ffffff';
+            f.beginPath();
+            f.roundRect(GLASS.x - FRAME, GLASS.y - FRAME, GLASS.w + FRAME * 2, GLASS.h + FRAME * 2, 10);
+            f.rect(GLASS.x, GLASS.y, GLASS.w, GLASS.h);
+            f.fill('evenodd');
+            f.stroke();
+
+            // Sill
+            f.beginPath();
+            f.roundRect(GLASS.x - FRAME - 18, GLASS.y + GLASS.h + FRAME - 4, GLASS.w + FRAME * 2 + 36, 22, 6);
+            f.fill();
+            f.stroke();
+        }
+
+        // ---------- Dirt ----------
+        function makeDirt() {
+            dctx.clearRect(0, 0, W, H);
+            dctx.save();
+            dctx.beginPath();
+            dctx.rect(GLASS.x, GLASS.y, GLASS.w, GLASS.h);
+            dctx.clip();
+
+            // Base grime film over the whole pane
+            dctx.fillStyle = 'rgba(150, 120, 80, 0.62)';
+            dctx.fillRect(GLASS.x, GLASS.y, GLASS.w, GLASS.h);
+
+            // Smudgy blotches
+            for (let i = 0; i < 40; i++) {
+                const x = rand(GLASS.x, GLASS.x + GLASS.w);
+                const y = rand(GLASS.y, GLASS.y + GLASS.h);
+                const r = rand(20, 75);
+                const g = dctx.createRadialGradient(x, y, 0, x, y, r);
+                g.addColorStop(0, 'rgba(105, 75, 40, 0.6)');
+                g.addColorStop(1, 'rgba(105, 75, 40, 0)');
+                dctx.fillStyle = g;
+                dctx.beginPath();
+                dctx.arc(x, y, r, 0, Math.PI * 2);
+                dctx.fill();
+            }
+
+            // Mud specks
+            dctx.fillStyle = 'rgba(85, 55, 25, 0.75)';
+            for (let i = 0; i < 160; i++) {
+                dctx.beginPath();
+                dctx.arc(rand(GLASS.x, GLASS.x + GLASS.w), rand(GLASS.y, GLASS.y + GLASS.h), rand(1, 4), 0, Math.PI * 2);
+                dctx.fill();
+            }
+
+            // Water spots
+            dctx.strokeStyle = 'rgba(240, 235, 220, 0.6)';
+            dctx.lineWidth = 2;
+            for (let i = 0; i < 25; i++) {
+                dctx.beginPath();
+                dctx.arc(rand(GLASS.x, GLASS.x + GLASS.w), rand(GLASS.y, GLASS.y + GLASS.h), rand(4, 10), 0, Math.PI * 2);
+                dctx.stroke();
+            }
+
+            // Cartoon bird droppings
+            const splats = Math.floor(rand(2, 4));
+            for (let i = 0; i < splats; i++) {
+                drawSplat(rand(GLASS.x + 40, GLASS.x + GLASS.w - 40), rand(GLASS.y + 40, GLASS.y + GLASS.h - 60));
+            }
+
+            dctx.restore();
+            initialDirt = countDirt();
+        }
+
+        function drawSplat(x, y) {
+            dctx.fillStyle = '#f7f4ea';
+            dctx.strokeStyle = 'rgba(20, 33, 61, 0.35)';
+            dctx.lineWidth = 2;
+            dctx.beginPath();
+            dctx.arc(x, y, rand(12, 17), 0, Math.PI * 2);
+            dctx.fill();
+            dctx.stroke();
+            for (let i = 0; i < 6; i++) {
+                const a = rand(0, Math.PI * 2);
+                const d = rand(14, 26);
+                dctx.beginPath();
+                dctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, rand(3, 7), 0, Math.PI * 2);
+                dctx.fill();
+            }
+            // Drip running down
+            dctx.beginPath();
+            dctx.roundRect(x - 4, y, 8, rand(25, 45), 4);
+            dctx.fill();
+            dctx.fillStyle = '#8d8a80';
+            dctx.beginPath();
+            dctx.arc(x + 2, y - 2, 5, 0, Math.PI * 2);
+            dctx.fill();
+        }
+
+        function countDirt() {
+            const data = dctx.getImageData(GLASS.x, GLASS.y, GLASS.w, GLASS.h).data;
+            let n = 0;
+            for (let i = 3; i < data.length; i += 4) {
+                if (data[i] > 40) n++;
+            }
+            return n;
+        }
+
+        function computeClean() {
+            const pct = 100 * (1 - countDirt() / initialDirt);
+            return Math.max(0, Math.min(100, Math.round(pct)));
+        }
+
+        // ---------- Wiping ----------
+        // The blade is a horizontal line; moving it sweeps out a parallelogram.
+        function wipe(a, b) {
+            const h = BLADE / 2;
+            dctx.save();
+            dctx.globalCompositeOperation = 'destination-out';
+            dctx.beginPath();
+            dctx.moveTo(a.x - h, a.y);
+            dctx.lineTo(a.x + h, a.y);
+            dctx.lineTo(b.x + h, b.y);
+            dctx.lineTo(b.x - h, b.y);
+            dctx.closePath();
+            dctx.fill();
+            dctx.fillRect(b.x - h, b.y - 3, BLADE, 6);
+            dctx.restore();
+        }
+
+        function spawnDrips(p) {
+            if (Math.random() < 0.5) {
+                const side = Math.random() < 0.5 ? -1 : 1;
+                particles.push({ x: p.x + side * (BLADE / 2 + 2), y: p.y + 4, vy: rand(1, 2.5), r: rand(3, 6), life: 1 });
+            }
+        }
+
+        // ---------- Input ----------
+        function toCanvas(e) {
+            const r = canvas.getBoundingClientRect();
+            return {
+                x: (e.clientX - r.left) * (W / r.width),
+                y: (e.clientY - r.top) * (H / r.height)
+            };
+        }
+
+        canvas.addEventListener('pointerdown', (e) => {
+            if (state !== 'ready') return;
+            e.preventDefault();
+            canvas.setPointerCapture(e.pointerId);
+            const p = toCanvas(e);
+            pointer = p;
+            last = p;
+            state = 'cleaning';
+            startTime = performance.now();
+            ui.intro.classList.add('hidden');
+            wipe(p, p);
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+            const p = toCanvas(e);
+            pointer = p;
+            if (state === 'cleaning') {
+                wipe(last, p);
+                spawnDrips(p);
+                last = p;
+            }
+        });
+
+        canvas.addEventListener('pointerup', () => { if (state === 'cleaning') finish(); });
+        canvas.addEventListener('pointercancel', () => { if (state === 'cleaning') finish(); });
+
+        ui.retry.addEventListener('click', reset);
+
+        // ---------- Game flow ----------
+        function finish() {
+            state = 'done';
+            cleanPct = computeClean();
+            ui.score.textContent = cleanPct;
+            ui.rating.textContent = rating(cleanPct);
+
+            if (cleanPct > best) {
+                best = cleanPct;
+                localStorage.setItem('squeegeeBest', best);
+                ui.best.textContent = 'New personal best!';
+                ui.best.classList.add('new-best');
+            } else {
+                ui.best.textContent = 'Personal best: ' + best + '%';
+                ui.best.classList.remove('new-best');
+            }
+            ui.bestTop.textContent = best;
+
+            if (cleanPct >= 80) {
+                for (let i = 0; i < 14; i++) {
+                    sparkles.push({
+                        x: rand(GLASS.x + 20, GLASS.x + GLASS.w - 20),
+                        y: rand(GLASS.y + 20, GLASS.y + GLASS.h - 20),
+                        phase: rand(0, Math.PI * 2),
+                        size: rand(8, 16)
+                    });
+                }
+            }
+
+            ui.result.classList.remove('hidden');
+        }
+
+        function rating(p) {
+            if (p >= 95) return "Squeaky clean! You're hired.";
+            if (p >= 80) return 'Pro work. The homeowner is thrilled.';
+            if (p >= 60) return 'Not bad, but you missed a few spots.';
+            if (p >= 35) return 'Streaky. The customer is squinting.';
+            return 'Did you even get it wet?';
+        }
+
+        function reset() {
+            makeDirt();
+            state = 'ready';
+            timeLeft = TIME_LIMIT;
+            cleanPct = 0;
+            particles = [];
+            sparkles = [];
+            ui.result.classList.add('hidden');
+            ui.intro.classList.remove('hidden');
+        }
+
+        // ---------- Rendering ----------
+        function drawSqueegee(x, y) {
+            const h = BLADE / 2;
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.strokeStyle = '#14213d';
+            ctx.lineWidth = 3;
+            ctx.lineJoin = 'round';
+
+            // Handle
+            ctx.fillStyle = '#ff7a59';
+            ctx.beginPath();
+            ctx.roundRect(-10, -82, 20, 64, 9);
+            ctx.fill();
+            ctx.stroke();
+            ctx.beginPath();
+            for (let gy = -70; gy <= -34; gy += 12) {
+                ctx.moveTo(-6, gy);
+                ctx.lineTo(6, gy);
+            }
+            ctx.stroke();
+
+            // Metal neck + channel
+            ctx.fillStyle = '#c9d1dc';
+            ctx.beginPath();
+            ctx.rect(-6, -20, 12, 10);
+            ctx.fill();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.roundRect(-h, -12, BLADE, 10, 3);
+            ctx.fill();
+            ctx.stroke();
+
+            // Rubber blade
+            ctx.fillStyle = '#222';
+            ctx.beginPath();
+            ctx.roundRect(-h - 2, -3, BLADE + 4, 7, 3);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function drawSparkle(s, t) {
+            const scale = 0.6 + 0.4 * Math.sin(t / 200 + s.phase);
+            const r = s.size * scale;
+            ctx.save();
+            ctx.translate(s.x, s.y);
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#14213d';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            for (let i = 0; i < 8; i++) {
+                const a = (Math.PI / 4) * i;
+                const rr = i % 2 === 0 ? r : r * 0.3;
+                ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function render(t) {
+            ctx.clearRect(0, 0, W, H);
+            ctx.drawImage(bgLayer, 0, 0);
+            ctx.drawImage(dirtLayer, 0, 0);
+            ctx.drawImage(fgLayer, 0, 0);
+
+            // Water drips
+            ctx.strokeStyle = '#14213d';
+            ctx.lineWidth = 1.5;
+            particles.forEach((p) => {
+                ctx.globalAlpha = Math.max(0, p.life);
+                ctx.fillStyle = '#8fd3ff';
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            });
+            ctx.globalAlpha = 1;
+
+            sparkles.forEach((s) => drawSparkle(s, t));
+
+            drawSqueegee(pointer.x, pointer.y);
+        }
+
+        function update(t) {
+            if (state === 'cleaning') {
+                timeLeft = Math.max(0, TIME_LIMIT - (t - startTime) / 1000);
+                if (frameCount % 6 === 0) cleanPct = computeClean();
+                if (timeLeft <= 0) finish();
+            }
+
+            particles.forEach((p) => {
+                p.y += p.vy;
+                p.vy += 0.15;
+                p.life -= 0.02;
+            });
+            particles = particles.filter((p) => p.life > 0);
+
+            ui.time.textContent = timeLeft.toFixed(1);
+            ui.timebar.style.width = (timeLeft / TIME_LIMIT) * 100 + '%';
+            ui.timebar.classList.toggle('low', timeLeft < 1.5);
+            ui.clean.textContent = cleanPct;
+        }
+
+        function loop(t) {
+            update(t);
+            render(t);
+            frameCount++;
+            requestAnimationFrame(loop);
+        }
+
+        // ---------- Start ----------
+        drawBackground();
+        drawForeground();
+        makeDirt();
+        requestAnimationFrame(loop);
+    </script>
+</body>
+</html>
